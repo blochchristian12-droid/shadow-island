@@ -1,0 +1,20 @@
+SHADOW ISLAND – iPhone-Installationspaket
+
+WICHTIG:
+Eine iPhone-PWA kann nicht direkt aus einer ZIP-Datei installiert werden.
+Die Dateien müssen zuerst über eine HTTPS-Adresse veröffentlicht werden.
+
+EINFACHER WEG:
+1. Lade den Inhalt dieses ZIP-Ordners auf einen statischen HTTPS-Webhost hoch (z. B. GitHub Pages).
+2. Öffne danach die veröffentlichte HTTPS-Adresse in Safari auf deinem iPhone.
+3. Tippe auf Teilen.
+4. Wähle „Zum Home-Bildschirm“.
+5. Aktiviere „Als Web-App öffnen“ (falls angezeigt) und tippe auf „Hinzufügen“.
+
+Danach erscheint SHADOW ISLAND als Symbol auf dem Home-Bildschirm.
+Das Paket enthält eine iOS-Web-App-Hülle, Manifest, App-Symbole und Service Worker.
+
+Hinweis:
+- Dies ist eine installierbare Web-App (PWA), keine signierte native App aus dem App Store.
+- Eine native iOS-App benötigt zusätzlich Xcode, ein Apple-Developer-Setup und Signierung.
+- Der enthaltene Spiel-Prototyp ist eine einfache 2,5D-Version, kein vollständiges realistisches 3D-Spiel.

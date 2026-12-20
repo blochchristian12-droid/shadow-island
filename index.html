@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SHADOW ISLAND – Die verlorene Insel</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10252a;color:#f1f5ee;font-family:system-ui,Arial,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}#hud{position:absolute;inset:10px 10px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.panel{background:#091a1bdc;border:1px solid #d6e5d044;border-radius:13px;padding:10px 12px;backdrop-filter:blur(8px)}
+#stats{width:190px;font-size:11px}#quest{max-width:210px;font-size:12px;line-height:1.45}b{letter-spacing:1px}.bar{height:7px;background:#30423c;border-radius:9px;margin:4px 0 7px;overflow:hidden}.fill{height:100%;background:#79c88c;width:100%}.blue{background:#77c7e4}
+#controls{position:absolute;inset:auto 12px 15px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}#pad{width:124px;height:124px;border-radius:50%;background:#dceee22a;border:1px solid #ffffff66;position:relative;pointer-events:auto;touch-action:none}#nub{position:absolute;width:48px;height:48px;border-radius:50%;left:37px;top:37px;background:#dceee277;border:1px solid white}
+button{pointer-events:auto;border:1px solid #ffffff55;border-radius:12px;background:#102a2bdc;color:white;font-weight:700;padding:12px 14px;margin:3px}#right{display:flex;flex-direction:column;align-items:end}#act{background:#a67a3e;border:0;display:none}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(130deg,#061719eF,#07191acc)}#menu{width:min(520px,92vw);text-align:center;padding:30px 22px}.eyebrow{font-size:11px;letter-spacing:4px;color:#d4b77a}h1{font-size:clamp(38px,9vw,66px);line-height:.95;margin:14px 0;text-shadow:0 6px 25px #000}p{color:#c4d2cb;line-height:1.55;font-size:14px}.primary{background:#c39a59;color:#18221c;border:0;padding:15px 25px;font-size:15px}small{display:block;color:#a8bbb3;margin-top:17px;line-height:1.6}#toast{position:absolute;top:23%;left:50%;transform:translateX(-50%);opacity:0;transition:opacity .2s;white-space:nowrap}#bag{position:absolute;right:10px;top:105px;display:none;font-size:12px;line-height:1.8}
+@media(pointer:fine){#pad{opacity:.35}}
+</style>
+<meta name="theme-color" content="#10252a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shadow Island">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="hud"><div id="stats" class="panel"><b>ÜBERLEBEN</b><div>GESUNDHEIT</div><div class="bar"><div id="hp" class="fill"></div></div><div>AUSDAUER</div><div class="bar"><div id="st" class="fill blue"></div></div><span id="xp">LEVEL 1 · 0 XP</span></div><div id="quest" class="panel"><b style="color:#e1c78d">ERSTE SCHRITTE</b><br><span id="task">Sammle 3 Holz und 2 Kristalle.</span><br><span id="day">TAG 1 · MORGEN</span></div></div>
+<div id="bag" class="panel"><b>RUCKSACK</b><br>🪵 Holz: <span id="wood">0</span><br>💎 Kristalle: <span id="crys">0</span><br>🪨 Stein: <span id="rock">0</span></div>
+<div id="controls"><div id="pad"><div id="nub"></div></div><div id="right"><button id="inv">🎒 Inventar</button><button id="act">Sammeln</button><button id="pause">Ⅱ Pause</button></div></div>
+<div id="toast" class="panel"></div>
+<div id="overlay"><div id="menu" class="panel"><div class="eyebrow">OPEN-WORLD-SURVIVALABENTEUER</div><h1>SHADOW<br>ISLAND</h1><p>Du bist auf einer geheimnisvollen Insel gestrandet. Erkunde die Wildnis, sammle Ressourcen und finde die uralten Ruinen.</p><button class="primary" id="start">ABENTEUER STARTEN</button><small>PC: WASD oder Pfeiltasten · E = Sammeln · I = Inventar<br>Handy: Joystick links · Aktion rechts</small></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let w=0,h=0,dpr=1,playing=false,paused=false,px=0,pz=0,health=100,stamina=100,xp=0,wood=0,crys=0,rock=0,day=1,elapsed=0,near=null;
+const keys={},joy={x:0,y:0,active:false};
+let resources=[];
+function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+let seed=9;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+for(let i=0;i<75;i++){let a=rand()*Math.PI*2,r=4+rand()*34;resources.push({x:Math.cos(a)*r,z:Math.sin(a)*r,type:i%7===0?'Kristall':i%4===0?'Stein':'Holz',got:false,phase:rand()*6})}
+function toast(s){$('toast').textContent=s;$('toast').style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.opacity=0,1600)}
+function ui(){$('hp').style.width=health+'%';$('st').style.width=stamina+'%';$('xp').textContent='LEVEL '+(1+Math.floor(xp/50))+' · '+xp+' XP';$('wood').textContent=wood;$('crys').textContent=crys;$('rock').textContent=rock;$('task').textContent=wood>=3&&crys>=2?'Finde die alten Ruinen im Norden.':'Sammle '+Math.max(0,3-wood)+' Holz und '+Math.max(0,2-crys)+' Kristalle.'}
+function collect(){if(!near)return;near.got=true;if(near.type==='Holz')wood++;if(near.type==='Kristall')crys++;if(near.type==='Stein')rock++;xp+=10;toast(near.type+' gesammelt · +10 XP');near=null;$('act').style.display='none';ui()}
+function draw(){let t=elapsed,night=.5+.5*Math.sin(t*.012-1.2);let sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,`rgb(${Math.round(30+90*night)},${Math.round(65+95*night)},${Math.round(75+90*night)})`);sky.addColorStop(1,'#78917b');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+let horizon=h*.43;ctx.fillStyle='#42644a';ctx.beginPath();ctx.moveTo(0,horizon);for(let x=0;x<=w+10;x+=10)ctx.lineTo(x,horizon+Math.sin(x*.013)*15+Math.sin(x*.031)*9);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();
+ctx.fillStyle='#2d5960';ctx.fillRect(0,horizon+65,w,h);ctx.fillStyle='#b9a477';ctx.fillRect(0,horizon+56,w,12);
+let horizonScale=Math.min(w,h)*.014;
+function project(x,z,y=0){let depth=z-pz+12;if(depth<1)depth=1;let scale=450/(depth+8);return {x:w/2+(x-px)*scale,y:h*.56+(depth*-2)*scale-y*scale,s:scale}}
+for(let i=0;i<resources.length;i++){let o=resources[i];if(o.got)continue;let p=project(o.x,o.z);if(p.x<-50||p.x>w+50||p.y>h+40)continue;let size=Math.max(4,Math.min(35,p.s*(o.type==='Holz'?2.4:1.5)));if(o.type==='Holz'){ctx.fillStyle='#503925';ctx.fillRect(p.x-size*.13,p.y-size*.5,size*.26,size*.65);ctx.fillStyle='#2d573b';ctx.beginPath();ctx.arc(p.x,p.y-size*.62,size*.56,0,Math.PI*2);ctx.fill();ctx.fillStyle='#42734a';ctx.beginPath();ctx.arc(p.x-size*.2,p.y-size*.82,size*.36,0,Math.PI*2);ctx.fill()}else if(o.type==='Kristall'){ctx.fillStyle='#60e2ec';ctx.shadowColor='#50eaff';ctx.shadowBlur=14;ctx.beginPath();ctx.moveTo(p.x,p.y-size);ctx.lineTo(p.x+size*.5,p.y-size*.1);ctx.lineTo(p.x,p.y+size*.3);ctx.lineTo(p.x-size*.5,p.y-size*.1);ctx.closePath();ctx.fill();ctx.shadowBlur=0}else{ctx.fillStyle='#777d72';ctx.beginPath();ctx.ellipse(p.x,p.y,size*.55,size*.35,0,0,Math.PI*2);ctx.fill()}}
+let ruins=project(0,-18);ctx.fillStyle='#77766a';for(let i=0;i<5;i++){let x=ruins.x+(i-2)*ruins.s*3.2;ctx.fillRect(x,ruins.y-ruins.s*5,ruins.s*.9,ruins.s*5)}ctx.fillRect(ruins.x-ruins.s*8,ruins.y-ruins.s*5.4,ruins.s*16,ruins.s*.7);
+let playerX=w/2,playerY=h*.72;ctx.fillStyle='#172c2c';ctx.beginPath();ctx.ellipse(playerX,playerY+15,14,6,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#3d5a5d';ctx.fillRect(playerX-10,playerY-23,20,35);ctx.fillStyle='#c69c79';ctx.beginPath();ctx.arc(playerX,playerY-30,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6b5032';ctx.fillRect(playerX-15,playerY-18,7,23);
+}
+let last=0;function frame(ts){let dt=Math.min((ts-last)/1000||0,.04);last=ts;if(playing&&!paused){let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y;let s=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;let len=Math.hypot(f,s);if(len>.08){px+=s/Math.max(1,len)*dt*8;pz+=f/Math.max(1,len)*dt*8;stamina=Math.max(0,stamina-dt*6)}else stamina=Math.min(100,stamina+dt*10);let dist=Math.hypot(px,pz);if(dist>43){px*=43/dist;pz*=43/dist}near=null;let best=3.7;for(let o of resources){if(o.got)continue;let d=Math.hypot(o.x-px,o.z-pz);if(d<best){best=d;near=o}}$('act').style.display=near?'block':'none';elapsed+=dt;if(elapsed>80){elapsed=0;day++}$('day').textContent='TAG '+day+' · '+(Math.sin(ts*.0007)>.2?'MITTAG':'MORGEN');ui()}draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+$('start').addEventListener('click',()=>{playing=true;paused=false;$('overlay').style.display='none';toast('Willkommen auf Shadow Island!');});
+$('act').onclick=collect;$('inv').onclick=()=>$('bag').style.display=$('bag').style.display==='block'?'none':'block';
+$('pause').onclick=()=>{if(!playing)return;paused=!paused;$('overlay').style.display=paused?'grid':'none';$('menu').innerHTML=paused?'<div class="eyebrow">PAUSE</div><h1>PAUSE</h1><p>Dein Abenteuer wartet.</p><button class="primary" id="resume">WEITER SPIELEN</button>':' ';if(paused)$('resume').onclick=()=>{paused=false;$('overlay').style.display='none'}};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')collect();if(e.key.toLowerCase()==='i')$('inv').click()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const pad=$('pad'),nub=$('nub');function moveJoy(e){let r=pad.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),m=38;if(l>m){dx*=m/l;dy*=m/l}joy.x=dx/m;joy.y=dy/m;nub.style.transform=`translate(${dx}px,${dy}px)`}
+pad.addEventListener('pointerdown',e=>{joy.active=true;pad.setPointerCapture(e.pointerId);moveJoy(e)});pad.addEventListener('pointermove',e=>{if(joy.active)moveJoy(e)});function end(){joy.active=false;joy.x=joy.y=0;nub.style.transform=''}pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',end);ui();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body></html>
